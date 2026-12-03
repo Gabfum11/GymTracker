@@ -1,0 +1,16 @@
+# PostgreSQL per lo sviluppo: `docker compose up -d` lo avvia, `docker compose down` lo ferma.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: gym
+      POSTGRES_PASSWORD: gym
+      POSTGRES_DB: gymtracker_java
+    ports:
+      # 5433 fuori, cosi' non va in conflitto con il Postgres del progetto Python (5432)
+      - "5433:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+volumes:
+  dbdata:

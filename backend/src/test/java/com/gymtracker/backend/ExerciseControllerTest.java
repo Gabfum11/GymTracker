@@ -1,0 +1,76 @@
+package com.gymtracker.backend;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.hamcrest.Matchers.hasItem;
+
+import com.gymtracker.backend.model.Exercise;
+import com.gymtracker.backend.repository.ExerciseRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.http.MediaType;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+public class ExerciseControllerTest {
+    //autowired sostituisce il costruttore
+    @Autowired MockMvc mockMvc; //il client
+    @Autowired ExerciseRepository repository;
+
+    @BeforeEach
+    void svuota(){
+        repository.deleteAll();
+    }
+    @Test
+    void createExercise() throws Exception { //mockMvc è dichiarato in modo da poter lanciare un'eccezione di tipo exception
+        mockMvc.perform(post("/exercises")
+                        .contentType(MediaType.APPLICATION_JSON) //dice al server ch il corpo della richiesta è in formato JSON
+                        .content("{\"name\": \"Squat\", \"isWeighted\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Squat"))
+                .andExpect(jsonPath("$.isWeighted").value(true))
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.createdAt").exists());
+    }
+    @Test
+    void create_exercise_empty_name() throws Exception {
+       mockMvc.perform(post("/exercises").contentType(MediaType.APPLICATION_JSON)
+               .content("{\"name\": \"\"}")).andExpect(status().isBadRequest());
+    }
+    @Test
+    void exercise_in_list() throws Exception{
+        repository.save(new Exercise("Stacco", true));
+        mockMvc.perform(get("/exercises"))//una get non ha un body, quindi non servono ne contentType nè content
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name").value(hasItem("Stacco"))); //tra i nomi della lista c'è Stacco
+    }
+    @Test
+    void exercise_duplicate() throws Exception{
+        repository.save(new Exercise("Panca", true));
+        mockMvc.perform(post("/exercises").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Panca\"}")).andExpect(status().isConflict());
+    }
+    @Test
+    void rename_exercise() throws Exception{
+        Long id=repository.save(new Exercise("Panca",true)).getId();
+        mockMvc.perform(patch("/exercises/"+id).contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Croci ai cavi\"}")).andExpect(status().isOk());
+    }
+    @Test
+    void rename_exercise_nonexistent_id() throws Exception{
+        mockMvc.perform(patch("/exercises/99").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Croci ai cavi\"}")).andExpect(status().isNotFound());
+    }
+    @Test
+    void rename_exercise_null_name() throws Exception{
+        Long id=repository.save(new Exercise("Panca",true)).getId();
+        mockMvc.perform(patch("/exercises/"+id).contentType(MediaType.APPLICATION_JSON).content("{\"name\": null }")).andExpect(status().isBadRequest());
+    }
+    @Test
+    void rename_name_already_used() throws Exception{
+        Long id=repository.save(new Exercise("Panca",true)).getId();
+        repository.save(new Exercise("Squat", true));
+        mockMvc.perform(patch("/exercises/"+id).contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Squat\"}")).andExpect(status().isConflict());
+    }
+
+}
