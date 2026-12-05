@@ -12,14 +12,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 @Service
 public class ExerciseService {
-    private final ExerciseRepository repository; //final vuol dire che una volta assegnato, il campo non può più cambiare
+    private final ExerciseRepository exerciseRepository; //final vuol dire che una volta assegnato, il campo non può più cambiare
 
-    public ExerciseService(ExerciseRepository repository) { //dependency injection
-        this.repository = repository;
+    public ExerciseService(ExerciseRepository exerciseRepository) { //dependency injection
+        this.exerciseRepository = exerciseRepository;
     }
 
     public ExerciseOut create(ExerciseCreate data) {
-        if (repository.existsByName(data.name())) {
+        if (exerciseRepository.existsByName(data.name())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Exercise already exists");
         }
         // 2. se isWeighted non è arrivato (null), usa true
@@ -27,20 +27,20 @@ public class ExerciseService {
 
         // 3. crea l'Entity e salvala
         Exercise exercise = new Exercise(data.name(), isWeighted);
-        Exercise saved = repository.save(exercise);
+        Exercise saved = exerciseRepository.save(exercise);
 
         // 4. trasforma l'Entity nel DTO di risposta
         return ExerciseOut.from(saved);
     }
 
     public ExerciseOut update(Long id, ExerciseUpdate data) {
-        Exercise exercise = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+        Exercise exercise = exerciseRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
         //findbyId restituisce un Optional<Exercise>
-        if (repository.existsByNameAndIdNot(data.name(), id)) {
+        if (exerciseRepository.existsByNameAndIdNot(data.name(), id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Exercise already exists");
         }
         exercise.setName(data.name());
-        Exercise saved =repository.save(exercise);
+        Exercise saved =exerciseRepository.save(exercise);
         return ExerciseOut.from(saved);
     }
     /*
@@ -50,7 +50,7 @@ public class ExerciseService {
      */
 
     public List<ExerciseOut> list() {
-        return repository.findAllByOrderByNameAsc().stream().map(ExerciseOut::from).toList();
+        return exerciseRepository.findAllByOrderByNameAsc().stream().map(ExerciseOut::from).toList();
         //.stream() -> trasforma la lista in un flusso di elementi su cui fare operazioni in sequenza
         //.map(ExerciseOut::from) ->applica from a ogni esercizio. ExerciseOut::from è un modo corto per scrivere la lambda e->ExerciseOut.from(e)
         //si fa questo map perchè il repository restituisce una List<Exercise>, mentre il service deve restituire una List<ExerciseOut

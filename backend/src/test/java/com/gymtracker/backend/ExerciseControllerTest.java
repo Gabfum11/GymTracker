@@ -18,11 +18,11 @@ import org.springframework.test.web.servlet.MockMvc;
 public class ExerciseControllerTest {
     //autowired sostituisce il costruttore
     @Autowired MockMvc mockMvc; //il client
-    @Autowired ExerciseRepository repository;
+    @Autowired ExerciseRepository exerciseRepository;
 
     @BeforeEach
     void svuota(){
-        repository.deleteAll();
+        exerciseRepository.deleteAll();
     }
     @Test
     void createExercise() throws Exception { //mockMvc è dichiarato in modo da poter lanciare un'eccezione di tipo exception
@@ -42,19 +42,19 @@ public class ExerciseControllerTest {
     }
     @Test
     void exercise_in_list() throws Exception{
-        repository.save(new Exercise("Stacco", true));
+        exerciseRepository.save(new Exercise("Stacco", true));
         mockMvc.perform(get("/exercises"))//una get non ha un body, quindi non servono ne contentType nè content
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name").value(hasItem("Stacco"))); //tra i nomi della lista c'è Stacco
     }
     @Test
     void exercise_duplicate() throws Exception{
-        repository.save(new Exercise("Panca", true));
+        exerciseRepository.save(new Exercise("Panca", true));
         mockMvc.perform(post("/exercises").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Panca\"}")).andExpect(status().isConflict());
     }
     @Test
     void rename_exercise() throws Exception{
-        Long id=repository.save(new Exercise("Panca",true)).getId();
+        Long id=exerciseRepository.save(new Exercise("Panca",true)).getId();
         mockMvc.perform(patch("/exercises/"+id).contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Croci ai cavi\"}")).andExpect(status().isOk());
     }
     @Test
@@ -63,13 +63,13 @@ public class ExerciseControllerTest {
     }
     @Test
     void rename_exercise_null_name() throws Exception{
-        Long id=repository.save(new Exercise("Panca",true)).getId();
+        Long id=exerciseRepository.save(new Exercise("Panca",true)).getId();
         mockMvc.perform(patch("/exercises/"+id).contentType(MediaType.APPLICATION_JSON).content("{\"name\": null }")).andExpect(status().isBadRequest());
     }
     @Test
     void rename_name_already_used() throws Exception{
-        Long id=repository.save(new Exercise("Panca",true)).getId();
-        repository.save(new Exercise("Squat", true));
+        Long id=exerciseRepository.save(new Exercise("Panca",true)).getId();
+        exerciseRepository.save(new Exercise("Squat", true));
         mockMvc.perform(patch("/exercises/"+id).contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Squat\"}")).andExpect(status().isConflict());
     }
 

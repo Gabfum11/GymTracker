@@ -2,6 +2,7 @@ package com.gymtracker.backend.controller;
 
 import com.gymtracker.backend.dto.user.UserCreate;
 import com.gymtracker.backend.dto.user.UserOut;
+import com.gymtracker.backend.dto.user.VerifyOtpRequest;
 import com.gymtracker.backend.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,5 +22,9 @@ public class AuthController {
     public UserOut register(@Valid@RequestBody UserCreate data)
     {
         return service.register(data);
+    }
+    @PostMapping("/verify-otp")
+    public void verifyOtp(@Valid@RequestBody VerifyOtpRequest data){
+        service.verifyOtp(data);
     }
 }
