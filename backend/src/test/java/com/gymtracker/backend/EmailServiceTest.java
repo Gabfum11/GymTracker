@@ -44,7 +44,6 @@ public class EmailServiceTest {
         server.expect(requestTo("https://api.brevo.com/v3/smtp/email"))
                 .andRespond(MockRestResponseCreators.withServerError());
         assertThrows(RestClientException.class,()->service.sendOtp("test@gmail.com", "123456", "it"));
-
     }
 
 }

@@ -1,0 +1,1 @@
+ALTER TABLE sets ALTER COLUMN weight_kg DROP NOT NULL;
