@@ -29,8 +29,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())   // API stateless, niente cookie di sessione
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                                .requestMatchers("/health", "/auth/register", "/auth/verify-otp",
-                                        "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
+                                .requestMatchers("/health", "/auth/register", "/auth/verify-otp-register",
+                                        "/auth/login", "/auth/refresh", "/auth/logout","/auth/forgot-password","/auth/verify-otp-reset","/auth/reset-password").permitAll()
                 .anyRequest().authenticated())
           .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
         return http.build();

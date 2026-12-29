@@ -104,5 +104,26 @@ public class ExerciseControllerTest {
         mockMvc.perform(get("/exercises"))
                 .andExpect(status().isUnauthorized());
     }
+    @Test
+    void search_find_exercise() throws Exception{
+        exerciseRepository.save(new Exercise("Dumbbell Incline Bench Press",true));
+        mockMvc.perform(get("/exercises/search").param("q", "incline bench")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Dumbbell Incline Bench Press"));
+    }
+    @Test
+    void search_nonsense_empty() throws Exception {
+        exerciseRepository.save(new Exercise("Squat", true));
+        mockMvc.perform(get("/exercises/search").param("q", "xqzvkw")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+    @Test
+    void search_without_token() throws Exception {
+        mockMvc.perform(get("/exercises/search").param("q", "squat"))
+                .andExpect(status().isUnauthorized());
+    }
 
 }

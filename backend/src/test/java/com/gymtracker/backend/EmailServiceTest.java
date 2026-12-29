@@ -36,14 +36,14 @@ public class EmailServiceTest {
                 .andExpect(jsonPath("$.htmlContent").value(containsString("123456")))
                 .andRespond(MockRestResponseCreators.withSuccess());
         //expect non controlla subito. Prepara le itruzioni per il server finto:quando arriva una richiesta, deve avere queste caratteristiche
-        service.sendOtp("test@gmail.com", "123456", "it");
+        service.sendOtp("test@gmail.com", "123456", "it", "email.otp");
         server.verify();
     }
     @Test
     void Brevo_exception() throws Exception{
         server.expect(requestTo("https://api.brevo.com/v3/smtp/email"))
                 .andRespond(MockRestResponseCreators.withServerError());
-        assertThrows(RestClientException.class,()->service.sendOtp("test@gmail.com", "123456", "it"));
+        assertThrows(RestClientException.class,()->service.sendOtp("test@gmail.com", "123456", "it", "email.otp"));
     }
 
 }

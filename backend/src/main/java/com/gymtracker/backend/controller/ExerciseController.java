@@ -28,6 +28,10 @@ public class ExerciseController {
     public ExerciseOut update(@PathVariable Long id, @Valid @RequestBody ExerciseUpdate data) {
         return service.update(id,data);
     }
+    @GetMapping("/search")
+    public List<ExerciseOut> search(@RequestParam String q){
+        return service.search(q);
+    }
 }
 
 /*

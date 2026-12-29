@@ -1,5 +1,7 @@
 package com.gymtracker.backend.controller;
 
+import com.gymtracker.backend.dto.exercise.ParseProposal;
+import com.gymtracker.backend.dto.exercise.ParseRequest;
 import com.gymtracker.backend.dto.workout.WorkoutDetail;
 import com.gymtracker.backend.dto.workout.WorkoutOut;
 import com.gymtracker.backend.dto.workoutSet.SetCreate;
@@ -57,6 +59,10 @@ public class WorkoutController {
     public WorkoutDetail get(@PathVariable Long id,
                              @AuthenticationPrincipal Jwt jwt) {
         return service.getWorkoutDetail(id, Long.valueOf(jwt.getSubject()));
+    }
+    @PostMapping("/{id}/parse")
+    public ParseProposal parse(@PathVariable Long id, @Valid @RequestBody ParseRequest data, @AuthenticationPrincipal Jwt jwt) {
+        return service.parse(id, Long.valueOf(jwt.getSubject()), data.text());
     }
 
 

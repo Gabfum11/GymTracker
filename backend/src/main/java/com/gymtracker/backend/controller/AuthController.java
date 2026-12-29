@@ -24,15 +24,20 @@ public class AuthController {
     {
         return service.register(data);
     }
-    @PostMapping("/verify-otp")
+    @PostMapping("/verify-otp-register")
     public void verifyOtp(@Valid@RequestBody VerifyOtpRequest data){
-        service.verifyOtp(data);
+        service.verifyOtpRegister(data);
     }
     @PostMapping("/login")
     public TokenOut login(@Valid@RequestBody LoginRequest data) { return authService.login(data);}
     @PostMapping("/refresh")
     public TokenOut refresh(@Valid@RequestBody RefreshRequest data) { return authService.refresh(data);}
-
+    @PostMapping("/forgot-password")
+    public void forgotPasswordRequest(@Valid@RequestBody ForgotPasswordRequest data) {service.forgotPasswordRequest(data);}
+    @PostMapping("/verify-otp-reset")
+    public ResetTokenOut verifyOtpReset(@Valid @RequestBody VerifyOtpRequest data) { return service.verifyOtpResetPassword(data); }
+    @PostMapping("/reset-password")
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest data) {service.resetPassword(data);}
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody RefreshRequest data) {

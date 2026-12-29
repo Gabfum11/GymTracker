@@ -50,11 +50,14 @@ public class ExerciseService {
      */
 
     public List<ExerciseOut> list() {
-        return exerciseRepository.findAllByOrderByNameAsc().stream().map(ExerciseOut::from).toList();
+        return exerciseRepository.findAllByOrderByNameAsc().stream().map(e->ExerciseOut.from(e)).toList();
         //.stream() -> trasforma la lista in un flusso di elementi su cui fare operazioni in sequenza
         //.map(ExerciseOut::from) ->applica from a ogni esercizio. ExerciseOut::from è un modo corto per scrivere la lambda e->ExerciseOut.from(e)
         //si fa questo map perchè il repository restituisce una List<Exercise>, mentre il service deve restituire una List<ExerciseOut
         //.toList() ->raccoglie i risultati in una nuova lista
         //
+    }
+    public List<ExerciseOut> search(String q) {
+        return exerciseRepository.findMostSimilar(q).stream().map(e->ExerciseOut.from(e)).toList();
     }
 }

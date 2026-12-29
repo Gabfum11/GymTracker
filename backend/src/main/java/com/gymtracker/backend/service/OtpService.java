@@ -22,7 +22,11 @@ public class OtpService {
     public String generate() {
         return String.valueOf(random.nextInt(900000) + 100000);
     }
-
+    public String generateToken() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
     public String hash(String otp) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

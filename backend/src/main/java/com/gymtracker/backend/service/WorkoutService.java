@@ -1,5 +1,8 @@
 package com.gymtracker.backend.service;
 
+import com.gymtracker.backend.dto.exercise.ExerciseOut;
+import com.gymtracker.backend.dto.exercise.ParseProposal;
+import com.gymtracker.backend.dto.exercise.ParsedExercise;
 import com.gymtracker.backend.dto.workout.WorkoutDetail;
 import com.gymtracker.backend.dto.workout.WorkoutOut;
 import com.gymtracker.backend.dto.workoutSet.SetCreate;
@@ -16,7 +19,9 @@ import com.gymtracker.backend.repository.WorkoutRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -27,12 +32,14 @@ public class WorkoutService {
     private final SetRepository setRepository;
     private final UserRepository userRepository;
     private final ExerciseRepository exerciseRepository;
+    private final ExerciseParserService exerciseParserService;
 
-    public WorkoutService(WorkoutRepository workoutRepository, SetRepository setRepository, UserRepository userRepository, ExerciseRepository exerciseRepository) {
+    public WorkoutService(ExerciseParserService exerciseParserService,WorkoutRepository workoutRepository, SetRepository setRepository, UserRepository userRepository, ExerciseRepository exerciseRepository) {
         this.workoutRepository = workoutRepository;
         this.setRepository = setRepository;
         this.userRepository = userRepository;
         this.exerciseRepository=exerciseRepository;
+        this.exerciseParserService=exerciseParserService;
     }
 
     public WorkoutOut create(Long userId) {
@@ -95,5 +102,35 @@ public class WorkoutService {
         WorkoutSet existingSet = setRepository.findByIdAndWorkoutIdAndWorkoutUserId(setId, workoutId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Set not found"));
         setRepository.delete(existingSet);
+    }
+    public ParseProposal parse(Long workoutId,Long userId,String text) {
+        ParsedExercise parsedExercise;
+        workoutRepository.findByIdAndUserId(workoutId,userId)
+                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Workout not found"));
+        try{
+             parsedExercise=exerciseParserService.parse(text);
+        }catch (RestClientException | JacksonException e) {
+            /*
+            Restclientexception->groq irraggiungibile, chiave sbagliata o limiti superati
+            JacksonException->il modello ha restituito un JSOn che non corrisponde a parsedExcercise
+             */
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Model not avaible,try again");
+        }
+        String name = parsedExercise.esercizioInInglese();
+        ExerciseOut exercise = name == null ? null :
+                exerciseRepository.findMostSimilar(name)
+                        .map(e -> ExerciseOut.from(e))
+                        .orElse(null);
+        //se il modello non ha restituito il campo serie, la lista è null, quindi usiamo list.of cioè una lista vuota
+        //altrimenti assegnamo a set
+        List<ParsedExercise.Serie> sets = parsedExercise.serie() == null ? List.of() :
+                parsedExercise.serie().stream().filter(s -> s.reps() != null).toList();
+
+        if (exercise == null && sets.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Message not understood");
+        }
+        return new ParseProposal(exercise,sets);
+
     }
 }

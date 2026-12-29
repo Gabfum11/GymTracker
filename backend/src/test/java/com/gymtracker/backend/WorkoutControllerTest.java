@@ -1,9 +1,11 @@
 package com.gymtracker.backend;
 
+import com.gymtracker.backend.dto.exercise.ParsedExercise;
 import com.gymtracker.backend.model.Exercise;
 import com.gymtracker.backend.model.User;
 import com.gymtracker.backend.repository.ExerciseRepository;
 import com.gymtracker.backend.repository.UserRepository;
+import com.gymtracker.backend.service.ExerciseParserService;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,9 +14,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+import org.springframework.web.client.RestClientException;
+import java.util.List;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,14 +28,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 public class WorkoutControllerTest {
-    @Autowired
-    MockMvc mockMvc;
-    @Autowired
-    ExerciseRepository exerciseRepository;
-    @Autowired
-    PasswordEncoder encoder;
-    @Autowired
-    UserRepository userRepository;
+    @Autowired MockMvc mockMvc;
+    @Autowired ExerciseRepository exerciseRepository;
+    @Autowired PasswordEncoder encoder;
+    @Autowired UserRepository userRepository;
+    @MockitoBean ExerciseParserService exerciseParserService;
     private String token;
     private Long squatId;
 
@@ -253,12 +256,89 @@ public class WorkoutControllerTest {
                         .content("{\"exerciseId\":"+exerciseId+", \"reps\":5}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.weightKg").value(nullValue()));
-
-
-
     }
-
-
-
-
+    @Test
+    void parse_finds_exercise() throws Exception{
+        Long workoutId = createWorkoutandGetId(token);
+        //stub di mockito: dice al finto ExerciseParsersService cosa restituire quando viene chiamato nel test
+        when(exerciseParserService.parse(anyString())) //quando qualcuno chiama parse sul mock, con qualsiasi stringa
+                .thenReturn(new ParsedExercise("squat", List.of(new ParsedExercise.Serie(100.0, 5))));
+        mockMvc.perform(post("/workouts/" + workoutId + "/parse")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\": \"squat 100kg 5 reps\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercise.name").value("Squat"))
+                .andExpect(jsonPath("$.sets[0].reps").value(5));
+    }
+    @Test
+    void parse_other_user_workout() throws Exception{
+        makeUser("other@gmail.com", "other", "password123", true);
+        String otherToken = loginAndGetToken("other@gmail.com", "password123");
+        Long otherWorkoutId=createWorkoutandGetId(otherToken);
+        mockMvc.perform(post("/workouts/"+otherWorkoutId+"/parse")
+                        .header("Authorization", "Bearer "+token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\": \"squat 100kg 5 reps\"}"))
+                .andExpect(status().isNotFound());
+    }
+    @Test
+    void parse_groq_down() throws Exception{
+        Long workoutId = createWorkoutandGetId(token);
+        when(exerciseParserService.parse(anyString()))
+                .thenThrow(new RestClientException("Groq non risponde"));
+        mockMvc.perform(post("/workouts/" + workoutId + "/parse")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\": \"squat 1x5 100kg\"}"))
+                .andExpect(status().isServiceUnavailable());
+    }
+    @Test
+    void parse_not_understood() throws Exception{
+        Long workoutId = createWorkoutandGetId(token);
+        when(exerciseParserService.parse(anyString()))
+                .thenReturn(new ParsedExercise(null, List.of()));
+        mockMvc.perform(post("/workouts/" + workoutId + "/parse")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\": \"ciao\"}"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+    @Test
+    void sets_without_reps() throws Exception{
+        Long workoutId = createWorkoutandGetId(token);
+        when(exerciseParserService.parse(anyString()))
+                .thenReturn(new ParsedExercise("Squat",List.of(new ParsedExercise.Serie(100.0, null),
+                        new ParsedExercise.Serie(100.0,5))));
+        mockMvc.perform(post("/workouts/" + workoutId + "/parse")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\": \"squat 100kg\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sets.length()").value(1))
+                .andExpect(jsonPath("$.sets[0].reps").value(5));
+    }
+    @Test
+    void parse_empty_text() throws Exception{
+        Long workoutId = createWorkoutandGetId(token);
+        mockMvc.perform(post("/workouts/" + workoutId + "/parse")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\": \"\"}"))
+                .andExpect(status().isBadRequest());
+    }
+    @Test
+    void parse_without_token() throws Exception{
+        Long workoutId = createWorkoutandGetId(token);
+        mockMvc.perform(post("/workouts/" + workoutId + "/parse")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\": \"squat 100kg 5 reps\"}"))
+                .andExpect(status().isUnauthorized());
+    }
 }
+
+
+
+
+
+

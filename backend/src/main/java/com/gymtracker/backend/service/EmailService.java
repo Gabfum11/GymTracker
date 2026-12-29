@@ -24,15 +24,15 @@ public class EmailService {
         client=builder.baseUrl("https://api.brevo.com/v3").build();
     }
 
-    public void sendOtp(String to, String otp, String language) {
+    public void sendOtp(String to, String otp, String language,String prefix) {
         Locale locale=Locale.forLanguageTag(language);
-        String subject = messages.getMessage("email.otp.subject", null, locale);
-        String html = "<h2>"+messages.getMessage("email.otp.title",null,locale)+"</h2>"+
-                "<p>"+messages.getMessage("email.otp.message",null,locale)+"</p>"+
+        String subject = messages.getMessage(prefix+".subject", null, locale);
+        String html = "<h2>"+messages.getMessage(prefix+".title",null,locale)+"</h2>"+
+                "<p>"+messages.getMessage(prefix+".message",null,locale)+"</p>"+
                 "<h1>" + otp + "</h1><p>"+
-                messages.getMessage("email.otp.expiration",null, locale)
+                messages.getMessage(prefix+".expiration",null, locale)
                 + "</p>" +
-                "<p>"+messages.getMessage("email.otp.footer",null,locale)
+                "<p>"+messages.getMessage(prefix+".footer",null,locale)
                 +"</p>";
 
         client.post()

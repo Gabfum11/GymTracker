@@ -59,4 +59,8 @@ public class User {
     public void setVerified(boolean verified) {
         isVerified = verified;
     }
+
+    public void setHashedPassword(String hashedPassword) {
+        this.hashedPassword = hashedPassword;
+    }
 }
