@@ -335,10 +335,60 @@ public class WorkoutControllerTest {
                         .content("{\"text\": \"squat 100kg 5 reps\"}"))
                 .andExpect(status().isUnauthorized());
     }
+    private void addSet(Long workoutId, Long exerciseId, int reps, double weightKg) throws Exception{
+        mockMvc.perform(post("/workouts/"+workoutId+"/sets")
+                        .header("Authorization", "Bearer "+token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"exerciseId\":"+exerciseId+", \"reps\":"+reps+", \"weightKg\":"+weightKg+"}"))
+                .andExpect(status().isCreated());
+    }
+    @Test
+    void summary_groups_sets_by_exercise_in_order() throws Exception{
+        Long id=createWorkoutandGetId(token);
+        Long pancaId=exerciseRepository.save(new Exercise("Panca", true)).getId();
+        addSet(id, pancaId, 8, 80);
+        addSet(id, squatId, 5, 100);
+        addSet(id, pancaId, 10, 75);  // si torna alla panca: deve finire nel gruppo della panca
+        mockMvc.perform(get("/workouts/"+id+"/summary")
+                        .header("Authorization", "Bearer "+token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSets").value(3))
+                .andExpect(jsonPath("$.totalExercise").value(2))
+                .andExpect(jsonPath("$.durationMinutes").value(nullValue()))
+                .andExpect(jsonPath("$.exercises[0].name").value("Panca"))
+                .andExpect(jsonPath("$.exercises[0].sets.length()").value(2))
+                .andExpect(jsonPath("$.exercises[0].sets[0].reps").value(8))
+                .andExpect(jsonPath("$.exercises[0].sets[1].reps").value(10))
+                .andExpect(jsonPath("$.exercises[1].name").value("Squat"))
+                .andExpect(jsonPath("$.exercises[1].sets.length()").value(1));
+    }
+    @Test
+    void summary_finished_has_duration() throws Exception{
+        Long id=createWorkoutandGetId(token);
+        mockMvc.perform(patch("/workouts/"+id+"/finish")
+                        .header("Authorization", "Bearer "+token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/workouts/"+id+"/summary")
+                        .header("Authorization", "Bearer "+token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.durationMinutes").value(0));
+    }
+    @Test
+    void summary_empty_workout() throws Exception{
+        Long id=createWorkoutandGetId(token);
+        mockMvc.perform(get("/workouts/"+id+"/summary")
+                        .header("Authorization", "Bearer "+token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSets").value(0))
+                .andExpect(jsonPath("$.exercises.length()").value(0));
+    }
+    @Test
+    void summary_other_user_workout() throws Exception{
+        makeUser("other@gmail.com", "other", "password123", true);
+        String otherToken = loginAndGetToken("other@gmail.com", "password123");
+        Long otherId=createWorkoutandGetId(otherToken);
+        mockMvc.perform(get("/workouts/"+otherId+"/summary")
+                        .header("Authorization", "Bearer "+token))
+                .andExpect(status().isNotFound());
+    }
 }
-
-
-
-
-
-

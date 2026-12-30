@@ -5,6 +5,7 @@ import com.gymtracker.backend.dto.exercise.ParseProposal;
 import com.gymtracker.backend.dto.exercise.ParsedExercise;
 import com.gymtracker.backend.dto.workout.WorkoutDetail;
 import com.gymtracker.backend.dto.workout.WorkoutOut;
+import com.gymtracker.backend.dto.workout.WorkoutSummary;
 import com.gymtracker.backend.dto.workoutSet.SetCreate;
 import com.gymtracker.backend.dto.workoutSet.SetOut;
 import com.gymtracker.backend.dto.workoutSet.UpdateSet;
@@ -23,8 +24,11 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class WorkoutService {
@@ -131,6 +135,22 @@ public class WorkoutService {
                     "Message not understood");
         }
         return new ParseProposal(exercise,sets);
-
+    }
+    @Transactional(readOnly = true)
+    public WorkoutSummary getSummary(Long workoutId, Long userId){
+        Workout existingWorkout = workoutRepository.findByIdAndUserId(workoutId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        List<WorkoutSet> sets = setRepository.findByWorkoutIdOrderByPosition(workoutId);
+        List<WorkoutSummary.ExerciseSummary> exercises=sets.stream()
+                .collect(Collectors.groupingBy(s->s.getExercise().getId(),()-> new LinkedHashMap<Long,List<WorkoutSet>>(),Collectors.toList()))
+                .values().stream()
+                .map(group->new WorkoutSummary.ExerciseSummary(
+                        group.get(0).getExercise().getId(),
+                        group.get(0).getExercise().getName(),
+                        group.stream().map(ws->SetOut.from(ws)).toList()
+                )).toList();
+        Long duration=existingWorkout.getEndedAt()==null ? null:
+                Duration.between(existingWorkout.getStartedAt(),existingWorkout.getEndedAt()).toMinutes();
+        return new WorkoutSummary(existingWorkout.getId(),duration,sets.size(),exercises.size(),exercises);
     }
 }
